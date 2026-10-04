@@ -898,7 +898,7 @@ def main():
         action="store",
         default=None,
         help="Optional destination template for Mermaid Markdown flow charts (use {script} for the script name)",
-    
+    )
     # parser.add_argument("-s", "--script", dest='script', action='store', required=True)
 
     vargs = parser.parse_args()
