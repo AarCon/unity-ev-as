@@ -72,6 +72,8 @@ MACRO_NAME_CMD_TABLE = {
     # EvCmdType._DRESS_NAME : msbt.NameTagID.Default,
 }
 
+size_error_dict = {}
+
 @dataclass
 class EvCmdTypeWrapper:
     name: str
@@ -118,7 +120,7 @@ def encode_float(var):
     data = int(struct.unpack('<i', struct.pack('<f', var))[0])
     return data
 
-def calculateStrWidth(inputString, debug=False, collect_missing=False):
+def calculateStrWidth(inputString, debug=False, collect_missing=False, size_scale=1.0):
     charDict = {
         " ": 8.671875,
         "\xa0": 8.671875, # Non-breaking space
@@ -341,9 +343,16 @@ def calculateStrWidth(inputString, debug=False, collect_missing=False):
             if collect_missing:
                 missing_chars.append(char)
             total += charDict[" "]
+    final_size = total * size_scale
+    if inputString not in size_error_dict and debug:
+        size_error_dict[inputString] = final_size
+        if final_size < 0:
+            print("Warning: Negative final size calculated for string '{}'. Using 0.0 instead.".format(inputString), file=sys.stderr)
+        elif final_size > 613:
+            print("Warning: Final size {} exceeds maximum width of 613 for string '{}'.".format(final_size, inputString), file=sys.stderr)
     if collect_missing:
-        return total, missing_chars
-    return total
+        return final_size, missing_chars
+    return final_size
 
 class MacroAssembler:
     def __init__(self, fileName):
@@ -356,7 +365,7 @@ class MacroAssembler:
         # each occurrence is a dict like the entries stored in labelSources
         self.duplicateLabels = {}
     
-    def parseText(self, origText):
+    def parseText(self, origText, source_line=None, source_column=None):
         origText = origText.replace('\r\n', '\\n')
         origText = origText.replace('\n', '\\n') # Just in case
         # Don't want things ending with these seperators, nasty business
@@ -371,6 +380,8 @@ class MacroAssembler:
         items = {}
         indicators = {}
         lastIndex = 0
+        new_line_used = False
+        scroll_line_used = False
         while True:
             indices = {}
             for splitter in splitters:
@@ -387,10 +398,35 @@ class MacroAssembler:
             indicator = None
             if splitter == '\\r':
                 indicator = Indicator.ScrollPage
+                new_line_used = False
             if splitter == '\\n':
                 indicator = Indicator.NewLine
+                if new_line_used and not scroll_line_used:
+                    location = ""
+                    if source_line is not None and source_column is not None:
+                        location = "{}:{}:{}".format(
+                            self.fileName, source_line, source_column + 1
+                        )
+                    print("WARNING: ({}) Consecutive NewLines found in text: '{}'".format(location, origText), file=sys.stderr)
+                elif scroll_line_used and new_line_used:
+                    location = ""
+                    if source_line is not None and source_column is not None:
+                        location = "{}:{}:{}".format(
+                            self.fileName, source_line, source_column + 1
+                        )
+                    print("WARNING: ({}) NewLine used after ScrollLine in text: '{}'".format(location, origText), file=sys.stderr)
+                new_line_used = True
             if splitter == '\\f':
                 indicator = Indicator.ScrollLine
+                if new_line_used:
+                    scroll_line_used = True
+                else:
+                    location = ""
+                    if source_line is not None and source_column is not None:
+                        location = "{}:{}:{}".format(
+                            self.fileName, source_line, source_column + 1
+                        )
+                    print("WARNING: ({}) ScrollLine used before NewLine in text: '{}'".format(location, origText), file=sys.stderr)
             if splitter == '}':
                 indicator = Indicator.TagEnd
             if splitter == '{':
@@ -454,7 +490,7 @@ class MacroAssembler:
         tagDataArray = []
         wordDataArray = []
 
-        textTree = self.parseText(text.data)
+        textTree = self.parseText(text.data, text.line, text.column)
         items = textTree["items"]
         indicators = textTree["indicators"]
         active_size_scales = []
@@ -650,10 +686,6 @@ class MacroAssembler:
                     patternId = msbt.WordDataPatternID.CtrlTag
 
                 if item:
-                    word_width = calculateStrWidth(item)
-                    if tag_name.lower() == "size" and size_scale != 1.0:
-                        word_width = word_width * size_scale
-
                     # The actual word that is affected by the html tag
                     wordDataArray.append(msbt.WordData(
                         msbt.WordDataPatternID.Str,
@@ -661,7 +693,7 @@ class MacroAssembler:
                         -1,
                         0,
                         item,
-                        word_width
+                        calculateStrWidth(item, size_scale=size_scale)
                     ))
 
                 # Add the Ending size/color/etc. html tag to the wordDataArray
