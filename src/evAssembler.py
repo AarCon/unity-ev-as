@@ -120,7 +120,8 @@ def encode_float(var):
     data = int(struct.unpack('<i', struct.pack('<f', var))[0])
     return data
 
-def calculateStrWidth(inputString, debug=False, collect_missing=False, size_scale=1.0):
+def calculateStrWidth(inputString, debug=False, collect_missing=False, size_scale=1.0,
+                      source_file=None, source_line=None, source_column=None):
     charDict = {
         " ": 8.671875,
         "\xa0": 8.671875, # Non-breaking space
@@ -339,17 +340,20 @@ def calculateStrWidth(inputString, debug=False, collect_missing=False, size_scal
             total += charDict[char]
         except:
             if debug:
-                print("Warning: Character '{}' not found in charDict. Using width of space.".format(char), file=sys.stderr)
+                print("WARNING: Character '{}' not found in charDict. Using width of space.".format(char), file=sys.stderr)
             if collect_missing:
                 missing_chars.append(char)
             total += charDict[" "]
     final_size = total * size_scale
-    if inputString not in size_error_dict and debug:
+    if inputString not in size_error_dict:
         size_error_dict[inputString] = final_size
+        location = ""
+        if source_file is not None and source_line is not None and source_column is not None:
+            location = " ({}:{}:{})".format(source_file, source_line, source_column + 1)
         if final_size < 0:
-            print("Warning: Negative final size calculated for string '{}'. Using 0.0 instead.".format(inputString), file=sys.stderr)
-        elif final_size > 613:
-            print("Warning: Final size {} exceeds maximum width of 613 for string '{}'.".format(final_size, inputString), file=sys.stderr)
+            print("WARNING:{} Negative final size calculated for string '{}'. Using 0.0 instead.".format(location, inputString), file=sys.stderr)
+        elif final_size > 650:
+            print("WARNING:{} Final size {} exceeds maximum width of 650 for string '{}'.".format(location, final_size, inputString), file=sys.stderr)
     if collect_missing:
         return final_size, missing_chars
     return final_size
@@ -504,7 +508,8 @@ class MacroAssembler:
                     -1,
                     0.0,
                     item,
-                    calculateStrWidth(item)
+                    calculateStrWidth(item, source_file=self.fileName,
+                                      source_line=text.line, source_column=text.column)
                 ))
             if indicator == Indicator.ScrollLine:
                 wordDataArray.append(msbt.WordData(
@@ -513,7 +518,8 @@ class MacroAssembler:
                     -1,
                     0.0,
                     item,
-                    calculateStrWidth(item)
+                    calculateStrWidth(item, source_file=self.fileName,
+                                      source_line=text.line, source_column=text.column)
                 ))
             if indicator == Indicator.ScrollPage:
                 wordDataArray.append(msbt.WordData(
@@ -522,7 +528,8 @@ class MacroAssembler:
                     -1,
                     0.0,
                     item,
-                    calculateStrWidth(item)
+                    calculateStrWidth(item, source_file=self.fileName,
+                                      source_line=text.line, source_column=text.column)
                 ))
             if indicator == Indicator.TagStart:
                 if len(item) > 0:
@@ -532,7 +539,8 @@ class MacroAssembler:
                         -1,
                         0.0,
                         item,
-                        calculateStrWidth(item)
+                        calculateStrWidth(item, source_file=self.fileName,
+                                          source_line=text.line, source_column=text.column)
                     ))
             if indicator == Indicator.TagEnd:
                 args = []
@@ -628,7 +636,8 @@ class MacroAssembler:
                     -1,
                     0.0,
                     item,
-                    calculateStrWidth(item)
+                    calculateStrWidth(item, source_file=self.fileName,
+                                      source_line=text.line, source_column=text.column)
                 ))
             if isinstance(indicator, str) and indicator.startswith("HtmlTagStart:"):
                 tag = indicator[len("HtmlTagStart:"):]
@@ -657,7 +666,8 @@ class MacroAssembler:
                         -1,
                         0,
                         item,
-                        calculateStrWidth(item)
+                        calculateStrWidth(item, source_file=self.fileName,
+                                          source_line=text.line, source_column=text.column)
                     ))
 
                 # Add the Starting size/color/etc. html tag to the wordDataArray
@@ -693,7 +703,9 @@ class MacroAssembler:
                         -1,
                         0,
                         item,
-                        calculateStrWidth(item, size_scale=size_scale)
+                        calculateStrWidth(item, size_scale=size_scale,
+                                          source_file=self.fileName,
+                                          source_line=text.line, source_column=text.column)
                     ))
 
                 # Add the Ending size/color/etc. html tag to the wordDataArray
