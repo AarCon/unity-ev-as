@@ -16,6 +16,7 @@ import re
 from typing import Tuple
 
 from ev_zone_code import get_zone_id
+from text_helpers import write_text_preserving_line_endings
 
 FILE_DIR = os.path.dirname(__file__)
 
@@ -98,8 +99,7 @@ def process_file(path: str, dry_run: bool = False) -> Tuple[int,int]:
         new_lines.append(new_line)
 
     if replaced and not dry_run:
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.writelines(new_lines)
+        write_text_preserving_line_endings(path, "".join(new_lines))
 
     return matches, replaced, new_matches
 
