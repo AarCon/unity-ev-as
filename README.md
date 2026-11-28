@@ -44,3 +44,11 @@ python .\src\ev_parse.py -i Assets\evscriptdata\eventasset -m yaml
 ```
 
 You can also define where you want the output of the `ev_parse` with the `-o` or `--output` tags.
+
+## Flow Charts (You probably don't need this)
+Parses through every script and maps them into a mermaid flow chart for easier visualization of all the paths
+
+Example:
+```python
+python ./src/ev_as.py --flow-map --flow-map-out bin/script_flow_map.json --flow-map-md "bin/flowcharts/{script}.md"
+```

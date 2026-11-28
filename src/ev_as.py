@@ -802,7 +802,7 @@ def build_flow_map_for_scripts(scripts_dir="scripts", output_path=None, markdown
     for ifpath in glob.glob(os.path.join(scripts_dir, "*.ev")):
         basename = os.path.basename(ifpath)
         basename = os.path.splitext(basename)[0]
-        if basename == "global_defines":
+        if basename == "global_defines" or basename == "trainer":
             continue
 
         input_stream = FileStream(ifpath, encoding="utf-8")
@@ -841,6 +841,8 @@ def build_flow_map_for_scripts(scripts_dir="scripts", output_path=None, markdown
 
         if markdown_output_path is not None:
             markdown_path = markdown_output_path.format(script=basename)
+            print("Writing file to:", markdown_path)
+            os.makedirs(os.path.dirname(markdown_path) or ".", exist_ok=True)
             with open(markdown_path, "w", encoding="utf-8") as ofobj:
                 ofobj.write(validator.build_mermaid_markdown(flow_map[basename], title=f"{basename} flow"))
             print(f"Mermaid flow chart written for {basename}: {markdown_path}")
