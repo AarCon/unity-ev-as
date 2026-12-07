@@ -23,6 +23,7 @@ from ev_parse import decode_unity_yaml
 import yaml
 from yamlcore import CoreLoader
 import json
+from text_helpers import write_text_preserving_line_endings
 
 ROOT = os.path.dirname(os.path.dirname(__file__))
 FILE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -272,8 +273,7 @@ def process_file(path: str, dry_run: bool = False, use_ev_basename: bool = False
         new_lines.append(ln)
 
     if converted and not dry_run:
-        with open(path, 'w', encoding='utf-8') as fh:
-            fh.writelines(new_lines)
+        write_text_preserving_line_endings(path, "".join(new_lines))
 
     return total, converted
 

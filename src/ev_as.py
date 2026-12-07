@@ -42,14 +42,17 @@ from msbt import (
 from validator import Validator
 from ev_parse import decode_unity_yaml
 from dataclasses import asdict
+from text_helpers import write_text_preserving_line_endings
 
 CACHE_FILE = "file_hash_cache.json"
 LABEL_CACHE_FILE = "label_hash_cache.json"
 
 
 def jsonDumpUnity(tree, ofpath):
-    with open(ofpath, "w") as ofobj:
-        json.dump(tree, ofobj, indent=4, ensure_ascii=False)
+    write_text_preserving_line_endings(
+        ofpath,
+        json.dumps(tree, indent=4, ensure_ascii=False),
+    )
 
 
 def int_enum_representer(dumper, data):
@@ -93,8 +96,10 @@ def load_file_hash_cache():
 
 def save_file_hash_cache(cache):
     """Save the file hash cache to a JSON file."""
-    with open(CACHE_FILE, "w") as f:
-        json.dump(cache, f, indent=4)
+    write_text_preserving_line_endings(
+        CACHE_FILE,
+        json.dumps(cache, indent=4, ensure_ascii=False),
+    )
 
 
 def generate_file_hash_cache(ifdir):
@@ -124,8 +129,10 @@ def load_label_hash_cache():
 
 def save_label_hash_cache(cache):
     """Save the label hash cache to a JSON file."""
-    with open(LABEL_CACHE_FILE, "w") as f:
-        json.dump(cache, f, indent=4)
+    write_text_preserving_line_endings(
+        LABEL_CACHE_FILE,
+        json.dumps(cache, indent=4, ensure_ascii=False),
+    )
 
 
 def calculate_label_hash(labelDatas, data_file):
@@ -255,11 +262,15 @@ def updateLabelDatas(path, lang, labelDatas, debug=False):
     for data_file in DATA_FILES:
         ifpath = os.path.join(path, "{}_{}.json".format(lang, data_file))
         t0 = time.time()
-        with open(ifpath, "w", encoding="utf-8") as ofobj:
-            msbt_file = msbt_files[data_file]
-            json.dump(
-                MsbtFile.Schema().dump(msbt_file), ofobj, indent=4, ensure_ascii=False
-            )
+        msbt_file = msbt_files[data_file]
+        write_text_preserving_line_endings(
+            ifpath,
+            json.dumps(
+                MsbtFile.Schema().dump(msbt_file),
+                indent=4,
+                ensure_ascii=False,
+            ),
+        )
         t1 = time.time()
         file_times.append(t1 - t0)
         if debug:
@@ -391,22 +402,21 @@ def updateYamlLabels(path, lang, labelDatas, timing=False):
             continue
         ifpath = os.path.join(path, f"{lang}_{data_file}.asset")
         t0 = time.time()
-        with open(ifpath, "w", encoding="utf-8") as ofobj:
-            msbt_header = msbt_headers[data_file]
-            bundle = unchanged_msbt_bundles[data_file]
-            bundle["MonoBehaviour"]["m_Name"] = msbt_file["m_Name"]
-            bundle["MonoBehaviour"]["hash"] = msbt_file["hash"]
-            bundle["MonoBehaviour"]["labelDataArray"] = msbt_file["labelDataArray"]
-            new_bundle = yaml.dump(
-                bundle,
-                Dumper=CoreDumper,
-                explicit_start=True,
-                sort_keys=False,
-                allow_unicode=True,
-                default_flow_style=False,
-            )
-            final_bundle = msbt_header + new_bundle[4:]
-            ofobj.writelines(final_bundle)
+        msbt_header = msbt_headers[data_file]
+        bundle = unchanged_msbt_bundles[data_file]
+        bundle["MonoBehaviour"]["m_Name"] = msbt_file["m_Name"]
+        bundle["MonoBehaviour"]["hash"] = msbt_file["hash"]
+        bundle["MonoBehaviour"]["labelDataArray"] = msbt_file["labelDataArray"]
+        new_bundle = yaml.dump(
+            bundle,
+            Dumper=CoreDumper,
+            explicit_start=True,
+            sort_keys=False,
+            allow_unicode=True,
+            default_flow_style=False,
+        )
+        final_bundle = msbt_header + new_bundle[4:]
+        write_text_preserving_line_endings(ifpath, final_bundle)
         t1 = time.time()
         write_times.append(t1 - t0)
         if timing:
@@ -734,22 +744,21 @@ def assemble_all(ifdir, mode, language="english", debug=False, timing=False, ove
                 ifobj.seek(0)
                 decoded_yaml = decode_unity_yaml(ifobj)
                 bundle = yaml.load(decoded_yaml, Loader=CoreLoader)
-            with open(file_path, "w") as outputobj:
-                script_name = bundle["MonoBehaviour"]["m_Name"]
-                new_scripts = scripts[script_name]
-                ## You have to write these individually or else the file headers will get overwritten which causes problems
-                bundle["MonoBehaviour"]["Scripts"] = new_scripts["Scripts"]
-                bundle["MonoBehaviour"]["StrList"] = new_scripts["StrList"]
-                new_bundle = yaml.dump(
-                    bundle,
-                    Dumper=CoreDumper,
-                    explicit_start=True,
-                    sort_keys=False,
-                    allow_unicode=True,
-                    default_flow_style=False,
-                )
-                final_bundle = yaml_header_string + new_bundle[4:]
-                outputobj.writelines(final_bundle)
+            script_name = bundle["MonoBehaviour"]["m_Name"]
+            new_scripts = scripts[script_name]
+            ## You have to write these individually or else the file headers will get overwritten which causes problems
+            bundle["MonoBehaviour"]["Scripts"] = new_scripts["Scripts"]
+            bundle["MonoBehaviour"]["StrList"] = new_scripts["StrList"]
+            new_bundle = yaml.dump(
+                bundle,
+                Dumper=CoreDumper,
+                explicit_start=True,
+                sort_keys=False,
+                allow_unicode=True,
+                default_flow_style=False,
+            )
+            final_bundle = yaml_header_string + new_bundle[4:]
+            write_text_preserving_line_endings(file_path, final_bundle)
             file_write_end = time.time()
             if timing:
                 print(
@@ -835,14 +844,18 @@ def build_flow_map_for_scripts(scripts_dir="scripts", output_path=None, markdown
         )
 
         if output_path is not None:
-            with open(output_path, "w", encoding="utf-8") as ofobj:
-                json.dump(flow_map, ofobj, indent=4)
+            write_text_preserving_line_endings(
+                output_path,
+                json.dumps(flow_map, indent=4),
+            )
             print(f"Flow map updated for {basename}: {output_path}")
 
         if markdown_output_path is not None:
             markdown_path = markdown_output_path.format(script=basename)
-            with open(markdown_path, "w", encoding="utf-8") as ofobj:
-                ofobj.write(validator.build_mermaid_markdown(flow_map[basename], title=f"{basename} flow"))
+            write_text_preserving_line_endings(
+                markdown_path,
+                validator.build_mermaid_markdown(flow_map[basename], title=f"{basename} flow"),
+            )
             print(f"Mermaid flow chart written for {basename}: {markdown_path}")
 
     return flow_map

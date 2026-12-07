@@ -12,6 +12,7 @@ from ev_argtype import EvArgType
 from ev_work import EvWork
 from ev_flag import EvFlag
 from ev_sys_flag import EvSysFlag
+from text_helpers import write_text_preserving_line_endings
 
 def decode_int(var):
     # Thanks Aldo796
@@ -109,15 +110,14 @@ def write_ev_script(ofdir, name, compiledScripts):
     ofpath = os.path.join(ofdir, "{}.ev".format(name))
     if not os.path.exists(ofdir):
         os.mkdir(ofdir)
-    with open(ofpath, "w") as ofobj:
-        lines = []
-        for label, script in compiledScripts.items():
-            lines.append("{}:\n{}".format(
-                label,
-                "\n".join(["\t{}".format(cmd) for cmd in script])
-            ))
-        data = "\n".join(lines)
-        ofobj.write(data)
+    lines = []
+    for label, script in compiledScripts.items():
+        lines.append("{}:\n{}".format(
+            label,
+            "\n".join(["\t{}".format(cmd) for cmd in script])
+        ))
+    data = "\n".join(lines)
+    write_text_preserving_line_endings(ofpath, data)
 
 def parse_ev_scripts(ifdir, ofdir, mode):
     commands = {}
